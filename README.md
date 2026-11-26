@@ -1,34 +1,57 @@
-# La Redazione
+<p align="center">
+  <img src="docs/brand/banner.png" alt="La Redazione: propose, debate, verify, publish." width="100%">
+</p>
 
-[![CI](https://github.com/rblvince/la-redazione/actions/workflows/ci.yml/badge.svg)](https://github.com/rblvince/la-redazione/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/rblvince/la-redazione/actions/workflows/ci.yml"><img src="https://github.com/rblvince/la-redazione/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Next.js-16-3446c4" alt="Next.js 16">
+  <img src="https://img.shields.io/badge/Supabase-RLS-3446c4" alt="Supabase with row-level security">
+  <img src="https://img.shields.io/badge/tests-278%20passing-1e7a4f" alt="278 tests passing">
+  <img src="https://img.shields.io/badge/license-MIT-3a4166" alt="MIT license">
+</p>
 
-A small editorial room for proposing, discussing, verifying, and deciding which topics to cover. The interface is in Italian.
+> **Logline.** A small editorial room where a team proposes a topic, debates it, checks its
+> sources and legal risks, votes, and decides whether to publish, with the rules enforced by the
+> database itself, not only by the interface. The interface is in Italian.
 
-Members work through a topic from proposal to publication, with discussion, votes, source tracking, verification and legal checklists, review assignments, and an archive. The three roles are **maintainer**, **decider**, and **member**. Access is invite-only; members sign in with an eight-digit email OTP.
-
-## Screenshots
+## On screen
 
 | Sign in | Mobile |
 | --- | --- |
-| ![Sign-in screen](docs/screenshots/login.png) | ![Mobile layout](docs/screenshots/mobile.png) |
+| ![Sign-in screen with the eight-digit email code](docs/screenshots/login.png) | ![Mobile layout](docs/screenshots/mobile.png) |
 
-## Stack
+Members take a topic from proposal to publication: discussion, votes, source tracking,
+verification and legal checklists, review assignments, and an archive. Three roles:
+**maintainer**, **decider** and **member**. Access is invite-only, with an eight-digit email OTP.
 
-Next.js 16 App Router, TypeScript, Supabase Auth/Postgres/Storage with row-level security, Vitest, Playwright, and Vercel.
+## Cast
 
-## Technical and security choices
+| Role | Technology |
+|---|---|
+| Framework | Next.js 16 App Router, React 19, TypeScript |
+| Data and auth | Supabase Auth, Postgres and Storage, row-level security, PL/pgSQL workflow functions |
+| Tests | Vitest (unit), PGlite (database, no live Supabase needed), Playwright (end to end) |
+| Delivery | GitHub Actions CI, Dependabot, Vercel |
 
-- Server-rendered pages and server actions keep privileged operations on the server.
-- PostgreSQL functions enforce workflow rules; RLS limits data access to active members.
-- Invitations are single-use, email-bound, expire after seven days, and store only a token hash.
-- All topic, source, and post links require HTTPS. Security headers are configured centrally.
-- Unit and database tests use Vitest; database tests run against local PGlite and do not require a live Supabase project.
+## Behind the scenes
 
-See [the architecture notes](docs/architecture.md) for the data model, roles, access flow, and database protections.
+- **The database is the referee.** PostgreSQL functions enforce the workflow, and RLS limits
+  every read and write to active members: a bug in the interface cannot skip a step.
+- **Privileged work stays on the server.** Pages are server-rendered and mutations are server
+  actions; the service-role key never reaches the browser.
+- **Invitations that cannot leak.** Single-use, bound to one email, expire after seven days, and
+  only a hash of the token is stored.
+- **Database tests without a cloud.** The RLS and workflow tests run on PGlite, a Postgres in
+  the test process, so CI checks the security rules on every push.
+- **Safe links only.** Topic, source and post links must be HTTPS; security headers are set in
+  one place.
 
-## Run locally
+Data model, roles, access flow and database protections: [architecture notes](docs/architecture.md).
 
-Requirements: Node.js 24, pnpm 12.5.1, and the Supabase CLI. The included handbook is demonstrative text. Create a Supabase project of your own, then configure its URL and keys in `.env.local` based on `env.example`. Do not commit `.env.local`.
+## Shoot it yourself
+
+Requirements: Node.js 24, pnpm 12.5.1 and the Supabase CLI. Create a Supabase project of your
+own and copy `env.example` to `.env.local` with its URL and keys. Never commit `.env.local`.
 
 ```sh
 pnpm install
@@ -38,33 +61,43 @@ node --env-file=.env.local supabase/seed/bootstrap.ts --email you@example.com --
 pnpm dev
 ```
 
-Configure the Supabase project to send eight-digit email OTPs and use `{{ .Token }}` in the email template, as described in [the architecture notes](docs/architecture.md). The bootstrap command creates the first maintainer; invite-only access means nobody can sign in before then. It reads `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from `.env.local` via `--env-file` and should be run only once. Keep the service-role key only in `.env.local`; never expose it to the browser.
+Set the Supabase project to send eight-digit email OTPs, with `{{ .Token }}` in the email
+template ([architecture notes](docs/architecture.md)). The bootstrap command creates the first
+maintainer: with invite-only access nobody can sign in before then. Run it once; it reads
+`NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from `.env.local`.
 
-The repository does not include `supabase/config.toml`; `supabase start` is therefore not configured here. Apply migrations to your linked project with `supabase db push`.
+The repository has no `supabase/config.toml`, so `supabase start` is not configured: apply the
+migrations to your linked project with `supabase db push`. `DEV_ORIGIN` (optional) is an extra
+hostname allowed to reach the development server, without scheme or port. The included handbook
+is demonstrative text.
 
-`DEV_ORIGIN` is optional. Set it to an additional hostname allowed to request the Next.js development server, without a scheme or port.
-
-## Checks
+## Dailies
 
 ```sh
 pnpm exec next typegen
 pnpm exec tsc --noEmit
 pnpm lint
-pnpm test
-pnpm e2e
+pnpm test   # 278 unit and PGlite database tests in 37 files
+pnpm e2e    # Playwright; needs a configured Supabase instance and test credentials
 ```
 
-The Playwright end-to-end flow needs a configured Supabase instance and test credentials; unit and PGlite database tests run without a live Supabase service.
+### Project layout
 
-## Project layout
+- `src/app/`: routes, pages and server actions
+- `src/components/`: interface components
+- `src/lib/domain/`: pure domain rules and validation
+- `src/lib/queries/`: Supabase read queries
+- `src/lib/supabase/`: browser, server and admin clients
+- `src/content/manuale/`: editorial handbook content
+- `supabase/migrations/`: schema, RLS and workflow functions
+- `supabase/seed/`: first maintainer bootstrap
+- `tests/unit/`, `tests/db/`: unit and PGlite database tests
+- `e2e/`: Playwright end-to-end flow
 
-- `src/app/` — routes, pages, and server actions
-- `src/components/` — interface components
-- `src/lib/domain/` — pure domain rules and validation
-- `src/lib/queries/` — Supabase read queries
-- `src/lib/supabase/` — browser, server, and admin clients
-- `src/content/manuale/` — editorial handbook content
-- `supabase/migrations/` — database schema, RLS, and workflow functions
-- `supabase/seed/` — initial maintainer bootstrap
-- `tests/unit/`, `tests/db/` — unit and PGlite database tests
-- `e2e/` — Playwright end-to-end flow
+## Credits
+
+Written and directed by **Vincent** ([@rblvince](https://github.com/rblvince)), built with
+Claude Code as an AI pair programmer. Released under the [MIT License](LICENSE).
+Security reports: [SECURITY.md](SECURITY.md).
+
+<p align="center"><img src="docs/brand/logo.png" alt="rblvince clapperboard mark" width="32"></p>
